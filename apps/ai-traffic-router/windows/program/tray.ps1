@@ -78,14 +78,26 @@ $form.Add_FormClosing({ param($s, $e) if ($e.CloseReason -eq 'UserClosing') { $e
 
 # ---------- состояние ----------
 
-function Update-View {
+# Цвет значка — каждые 2 секунды: Happ упал — значок оранжевый сразу, а не через полминуты.
+# Значок меняется только при смене цвета, чтобы не мигал.
+$script:Color = ''
+function Update-Icon {
     $status = Read-TrJson $TrStatusFile
     $guard = Read-TrJson $TrGuardFile
     $st = Get-IconState $status $guard (Get-TrNow)
-    $tray.Icon = $icons[$st.Color]
-    $t = "$($TR.Name): $($names[$st.Color])"
-    if ($t.Length -gt 63) { $t = $t.Substring(0, 63) }
-    $tray.Text = $t
+    if ($st.Color -ne $script:Color) {
+        $script:Color = $st.Color
+        $tray.Icon = $icons[$st.Color]
+        $t = "$($TR.Name): $($names[$st.Color])"
+        if ($t.Length -gt 63) { $t = $t.Substring(0, 63) }
+        $tray.Text = $t
+    }
+    return @{ Status = $status; Guard = $guard; State = $st }
+}
+
+function Update-View {
+    $v = Update-Icon
+    $status = $v.Status; $guard = $v.Guard; $st = $v.State
     $head.Text = $names[$st.Color].Substring(0, 1).ToUpper() + $names[$st.Color].Substring(1)
     $head.ForeColor = $colors[$st.Color]
     $lines = @($st.Reasons)
@@ -131,8 +143,7 @@ $timer.Interval = 2000
 $timer.Add_Tick({
     $script:Tick++
     Show-GuardEvents
-    $every = if ($form.Visible) { 5 } else { 30 }
-    if (($script:Tick * 2) % $every -lt 2) { Update-View }
+    if ($form.Visible -and $script:Tick % 2 -eq 0) { Update-View } else { [void](Update-Icon) }
 })
 $timer.Start()
 Update-View

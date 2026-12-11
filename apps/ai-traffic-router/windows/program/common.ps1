@@ -71,16 +71,23 @@ function Get-TrProp($Obj, [string]$Name, $Default = $null) {
     return $p.Value
 }
 
+# Три попытки: файл может быть занят ровно в миг замены (Windows отвечает «файл используется
+# другим процессом»), и без повтора значок на 2 секунды краснел бы «сторож не отвечает».
 function Read-TrJson([string]$Path) {
-    if (-not (Test-Path -LiteralPath $Path)) { return $null }
-    try { return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null }
+    for ($i = 0; $i -lt 3; $i++) {
+        if (-not (Test-Path -LiteralPath $Path)) { return $null }
+        try { return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json) } catch { Start-Sleep -Milliseconds 50 }
+    }
+    return $null
 }
 
-# JSON без BOM, через временный файл: читатель не увидит половину записи
+# JSON без BOM, через временный файл: читатель не увидит половину записи.
+# [NullString]::Value, а не $null: PowerShell передаёт $null в строковый параметр .NET как "",
+# и Windows PowerShell 5.1 отвечает «Путь имеет недопустимую форму» на каждую запись поверх файла.
 function Write-TrText([string]$Path, [string]$Text) {
     $tmp = $Path + '.tmp'
     [IO.File]::WriteAllText($tmp, $Text, (New-Object Text.UTF8Encoding $false))
-    if (Test-Path -LiteralPath $Path) { [IO.File]::Replace($tmp, $Path, $null) } else { [IO.File]::Move($tmp, $Path) }
+    if (Test-Path -LiteralPath $Path) { [IO.File]::Replace($tmp, $Path, [NullString]::Value) } else { [IO.File]::Move($tmp, $Path) }
 }
 
 function Write-TrJson([string]$Path, $Obj) { Write-TrText $Path ($Obj | ConvertTo-Json -Depth 10) }

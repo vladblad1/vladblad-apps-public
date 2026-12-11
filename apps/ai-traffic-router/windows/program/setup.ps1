@@ -221,17 +221,28 @@ function Remove-User {
 # ---------- проверка после установки (spec.md, раздел 8, проверки 1–3) ----------
 
 function Invoke-Verify {
-    Start-Sleep -Seconds 5
+    # Служба на медленном компьютере стартует до минуты и ещё полминуты ищет адреса ElevenLabs,
+    # поэтому ждём её до 2 минут, а не судим по первому взгляду.
+    # Файрвол выключен переключателем пользователя — правило и не включится, его не ждём
+    $fwWanted = [bool](Get-TrConfig).firewall
+    $fresh = $false; $ruleOn = $false
+    $until = (Get-TrNow) + 120
+    do {
+        Start-Sleep -Seconds 3
+        $s = Read-TrJson $TrStatusFile
+        $fresh = ($null -ne $s -and ((Get-TrNow) - [double](Get-TrProp $s 'updated_unix' 0)) -le $TR.StatusStale)
+        $r = Get-NetFirewallRule -Name $TR.RuleAnthropic -ErrorAction SilentlyContinue
+        $ruleOn = ($null -ne $r -and ('' + $r.Enabled) -eq 'True')
+    } until (($fresh -and ($ruleOn -or -not $fwWanted)) -or (Get-TrNow) -gt $until)
     $good = $true
-    $s = Read-TrJson $TrStatusFile
-    if ($null -eq $s -or ((Get-TrNow) - [double](Get-TrProp $s 'updated_unix' 0)) -gt $TR.StatusStale) { Bad 'служба не пишет состояние'; $good = $false }
-    foreach ($n in @($TR.RuleAnthropic)) {
-        $r = Get-NetFirewallRule -Name $n -ErrorAction SilentlyContinue
-        if (-not $r -or '' + $r.Enabled -ne 'True') { Bad "правило брандмауэра $n не включено"; $good = $false }
-    }
-    $probe = Test-TrProxy
+    if (-not $fresh) { Bad 'служба не пишет состояние'; $good = $false }
+    if (-not $fwWanted) { Say 'Файрвол выключен переключателем в окне программы — правило брандмауэра не проверяю.' }
+    elseif (-not $ruleOn) { Bad "правило брандмауэра $($TR.RuleAnthropic) не включено"; $good = $false }
+    # Первая проверка в свежем процессе PowerShell медленная (загрузка TLS), поэтому до трёх попыток
+    for ($i = 0; $i -lt 3; $i++) { $probe = Test-TrProxy; if ($probe -eq 'ok' -or $probe -eq 'auth') { break } }
     if ($probe -ne 'ok') { Bad "проверка через прокси Happ: $probe"; $good = $false }
     if ($good) { Say 'ХОРОШО: защита работает. Значок — у часов справа внизу (может прятаться под стрелкой ^).' }
+    elseif ($probe -eq 'auth') { Say 'ПЛОХО: прокси Happ просит пароль. Выключи пароль прокси в настройках Happ и запусти install.cmd ещё раз.' }
     else { Say 'ПЛОХО: установка не закончена. Включи Happ в режиме TUN и запусти install.cmd ещё раз.' }
     return $good
 }

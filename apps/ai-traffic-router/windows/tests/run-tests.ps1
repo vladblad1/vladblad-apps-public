@@ -149,5 +149,27 @@ Check 'чужая: фиксированный прокси' (-not (Test-TrOurPro
 Check 'пустая — не своя' (-not (Test-TrOurProxyPolicy ''))
 Check 'не JSON — не своя' (-not (Test-TrOurProxyPolicy 'abc'))
 
+# --- запись поверх существующего файла (5.1 падал на [IO.File]::Replace с $null) ---
+$tf = Join-Path ([IO.Path]::GetTempPath()) ('tr-test-' + [guid]::NewGuid().ToString('N') + '.json')
+try {
+    Write-TrJson $tf @{ n = 1 }; Write-TrJson $tf @{ n = 2 }
+    Check 'вторая запись поверх файла' ((Read-TrJson $tf).n -eq 2)
+    Check 'временный файл убран' (-not (Test-Path -LiteralPath ($tf + '.tmp')))
+} catch { Check "запись поверх файла: $($_.Exception.Message)" $false }
+finally { Remove-Item -LiteralPath $tf, ($tf + '.tmp') -ErrorAction SilentlyContinue }
+
+# --- файл занят другим процессом в миг чтения: пустой ответ без ошибки, потом — снова читается ---
+# Запрет на совместное открытие действует только на Windows (на Маке и Linux он не соблюдается).
+if ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows) {
+    $lf = Join-Path ([IO.Path]::GetTempPath()) ('tr-test-' + [guid]::NewGuid().ToString('N') + '.json')
+    try {
+        Write-TrJson $lf @{ n = 3 }
+        $fs = [IO.File]::Open($lf, 'Open', 'ReadWrite', 'None')
+        try { $r = Read-TrJson $lf; Check 'занятый файл — пустой ответ без ошибки' ($null -eq $r) } finally { $fs.Close() }
+        Check 'освобождённый файл читается' ((Read-TrJson $lf).n -eq 3)
+    } catch { Check "чтение занятого файла: $($_.Exception.Message)" $false }
+    finally { Remove-Item -LiteralPath $lf -ErrorAction SilentlyContinue }
+}
+
 Write-Host "Прошло: $($script:Pass), провалилось: $($script:Fail)"
 if ($script:Fail -gt 0) { exit 1 } else { exit 0 }
