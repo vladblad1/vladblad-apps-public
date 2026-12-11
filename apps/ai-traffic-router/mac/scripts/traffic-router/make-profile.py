@@ -8,9 +8,9 @@
 включая расширения (Claude, ChatGPT, tl;dv, DeepL): расширение ходит через сеть браузера.
 
 Запуск: python3 scripts/traffic-router/make-profile.py  → рядом browsers-ai-via-happ.mobileconfig
-Brave без профиля — решение Влада 08.10.2026: там он включает расширение свой VPN-плагин, а Chrome
+Brave без профиля намеренно: там можно включить расширение свой VPN-плагин, а Chrome
 отдаёт право выбирать путь в интернет одному хозяину — профилю или расширению.
-Ставит Влад: двойной щелчок по файлу → Системные настройки → Профили → «Установить».
+Ставит пользователь: двойной щелчок по файлу → Системные настройки → Профили → «Установить».
 """
 import base64, plistlib, uuid
 from pathlib import Path
@@ -29,7 +29,7 @@ AI_DOMAINS = [
     "perplexity.ai", "pplx.ai", "grok.com", "x.ai", "copilot.microsoft.com",
     # ElevenLabs: сайт, читалка ElevenReader, ассистент 11.ai (Влад 07.10.2026)
     "elevenlabs.io", "elevenreader.io", "11.ai",
-    # расширения из профилей браузеров Влада
+    # расширения, которые ходят к нейросетям
     "tldv.io", "deepl.com",
 ]
 

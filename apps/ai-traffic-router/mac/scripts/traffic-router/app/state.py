@@ -508,6 +508,12 @@ def cmd_list():
     pok = reason == "ok"
     auth = auth_status()
     level, text = overall(svc, cfg, guard, happ_up, reason, auth["mode"])
+    # зелёный щит — только когда стоит и профиль браузеров, и правило ElevenLabs (Codex 11.12.2026)
+    no_profile = [b["name"] for b in browser["browsers"] if b["installed"] and not b["profile"] and not b["note"]]
+    if level == "ok" and no_profile:
+        level, text = "warn", "Профиль браузеров не установлен: " + ", ".join(no_profile) + " ходят к нейросетям мимо Happ."
+    elif level == "ok" and cfg["firewall"] and not eleven_ok(svc):
+        level, text = "warn", "Адреса ElevenLabs ещё не найдены или не стоят в правиле файрвола."
     approval = build_status()
     if approval and approval["state"] == "unavailable" and level == "ok":
         level, text = "warn", "Статус защиты сборки Antigravity недоступен."

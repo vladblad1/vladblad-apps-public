@@ -338,7 +338,7 @@ def main():
     mon = route_monitor()
     last = None
     closed = set()  # приложения, которые сторож закрыл и откроет, когда связь через Happ подтвердится
-    up_since = None
+    ok_since = None  # с первой удачной проверки подряд: 15 с считаются от связи, а не от появления VPN
     ok_streak = 0
     keeper = AuthKeeper()
     watch = ProbeWatch()
@@ -355,12 +355,15 @@ def main():
                 notify("Happ выключен: нейросети закрыты до его включения")
             elif state == "up" and closed:
                 log("Happ вернулся — проверяю связь, прежде чем открывать приложения")
-            up_since = time.monotonic() if state == "up" else None
-            ok_streak = 0
+            ok_since, ok_streak = None, 0
             last = state
         if state == "up" and closed:
-            ok_streak = ok_streak + 1 if watch.tick(probe()) == "ok" else 0
-            if ok_streak >= CONFIRM_OK and time.monotonic() - up_since >= STABLE:
+            if watch.tick(probe()) == "ok":
+                ok_streak += 1
+                ok_since = ok_since or time.monotonic()
+            else:
+                ok_since, ok_streak = None, 0
+            if ok_streak >= CONFIRM_OK and time.monotonic() - ok_since >= STABLE:
                 opened = []
                 for app in sorted(closed):
                     try:

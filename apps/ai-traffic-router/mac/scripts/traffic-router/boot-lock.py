@@ -401,7 +401,7 @@ def main():
         write_status(boot=boot, gate="skipped", gate_since=now())
         keep_forever(pf)
     write_status(boot=boot, gate="closed", gate_since=now())
-    up_since, ok_streak, last_pf, login_at = None, 0, time.monotonic(), None
+    ok_since, ok_streak, last_pf, login_at = None, 0, time.monotonic(), None
     while True:  # ворота
         victims = targets()
         for pid, _ in victims:
@@ -420,16 +420,20 @@ def main():
                 break
             login_at = (login_at or time.monotonic()) if logged_in() else None
             if vpn_state() == "up":
-                up_since = up_since or time.monotonic()
-                ok_streak = ok_streak + 1 if proxy_ok() else 0
-                if (ok_streak >= CONFIRM_OK and time.monotonic() - up_since >= STABLE
+                # 15 с считаются от первой удачной проверки подряд, а не от появления VPN
+                if proxy_ok():
+                    ok_streak += 1
+                    ok_since = ok_since or time.monotonic()
+                else:
+                    ok_since, ok_streak = None, 0
+                if (ok_streak >= CONFIRM_OK and time.monotonic() - ok_since >= STABLE
                         and login_at and time.monotonic() - login_at >= LOGIN_GRACE
                         and (guard_running() or not guard_required())):
                     log(f"ворота открыты: связь через Happ держится {STABLE} с, проверок {ok_streak}")
                     write_status(boot=boot, gate="open", gate_since=now())
                     break
             else:
-                up_since, ok_streak = None, 0
+                ok_since, ok_streak = None, 0
         time.sleep(GATE_TICK)
     keep_forever(pf)
 

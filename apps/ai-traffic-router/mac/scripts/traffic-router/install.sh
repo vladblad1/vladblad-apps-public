@@ -47,6 +47,12 @@ T "$SRC/boot-lock.py" > "$BIN.new"
 install -o root -g wheel -m 755 "$BIN.new" "$BIN"
 rm -f "$BIN.new"
 install -o root -g wheel -m 644 "$SRC/com.lifeos.traffic-router.boot-lock.plist" "$PLIST"
+# Первая установка посреди дня — как перезапуск службы: ворота нужны только после загрузки Мака,
+# днём закрывает сторож. Иначе установка закрыла бы Claude, из которого её запустили (Codex 11.12.2026).
+if [ ! -f "$DIR/traffic-router-status.json" ]; then
+  B=$(sysctl -n kern.boottime | sed -E 's/^\{ sec = ([0-9]+),.*/\1/')
+  echo "{\"boot\": $B, \"gate\": \"skipped\", \"gate_since\": \"$(date '+%Y-%m-%d %H:%M:%S')\"}" > "$DIR/traffic-router-status.json"
+fi
 sleep 2
 launchctl bootstrap system "$PLIST"
 sleep 3
@@ -57,9 +63,10 @@ tail -3 /Library/Logs/lifeos-traffic-router.log
 tail -2 "$UH/Library/Logs/traffic-router-guard.log" 2>/dev/null || true
 echo "--- проверка: запрос к Anthropic мимо Happ (через Wi-Fi) должен не пройти"
 C() { curl -s -m 6 --noproxy '*' --resolve api.anthropic.com:443:160.79.104.10 -o /dev/null "$@" https://api.anthropic.com; }
+# Проверка не прошла — установка не «готово» (Codex 11.12.2026): окно установки скажет об этом
 # сетевая карта, на которой сейчас есть связь (Wi-Fi или кабель)
 EN=""; for i in $(ifconfig -l); do case $i in en*) ifconfig "$i" | grep -q 'status: active' && { EN=$i; break; };; esac; done
 if [ -z "$EN" ]; then echo "не нашёл активную сетевую карту — проверку мимо Happ пропускаю"
 elif C --interface "$EN"; then echo "ПЛОХО: запрос к Anthropic прошёл мимо Happ через $EN — защита не работает"; exit 1
 else echo "хорошо: мимо Happ ($EN) не прошёл"; fi
-if C; then echo "хорошо: через Happ проходит"; else echo "через Happ не прошёл — включён ли Happ?"; fi
+if C; then echo "хорошо: через Happ проходит"; else echo "ПЛОХО: через Happ не прошёл — включён ли Happ?"; exit 1; fi

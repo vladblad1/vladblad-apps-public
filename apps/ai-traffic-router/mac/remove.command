@@ -26,6 +26,8 @@ if os.path.exists(p):
         if k in old:
             env[k] = old[k]
     json.dump(data, open(p, "w"), ensure_ascii=False, indent=2)
+    if os.path.exists(b):
+        os.remove(b)  # иначе после новой установки и снятия вернулись бы настройки первой установки
     print("Claude Code: прокси вернул как было до установки")
 e = os.path.expanduser("~/.codex/.env")
 if os.path.exists(e):
@@ -33,9 +35,12 @@ if os.path.exists(e):
     old = [l for l in (open(b).read().splitlines() if os.path.exists(b) else []) if l.split("=", 1)[0] in keys]
     lines = [l for l in open(e).read().splitlines() if l.split("=", 1)[0] not in keys] + old
     open(e, "w").write("\n".join(lines) + ("\n" if lines else ""))
+    if os.path.exists(b):
+        os.remove(b)
     print("Codex: прокси вернул как было до установки")
 PY
 
 echo
 echo "Осталось одно: «Системные настройки» → «Профили» → профиль «ИИ в браузерах и окне Codex — только через Happ» → кнопка «−» (удалить)."
 echo "Папку ~/.ai-traffic-router можно удалить."
+echo "Пароль на прокси Happ остаётся выключенным: программа его выключала. Нужен пароль — включи его в настройках Happ."
