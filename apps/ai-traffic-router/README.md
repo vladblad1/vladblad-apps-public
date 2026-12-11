@@ -2,7 +2,7 @@
 
 [По-русски](#по-русски) · [Specification (RU)](spec.md) · [Mac](mac/) · [Windows](windows/)
 
-Keeps AI apps — Claude, ChatGPT, Gemini, Perplexity, Grok, Copilot, ElevenLabs — on your VPN. If the VPN drops, AI apps close and the firewall blocks direct connections to Anthropic. When the VPN has been stable for 15 seconds, the apps reopen. Built for the **Happ** VPN client in TUN mode.
+Keeps AI apps — Claude, ChatGPT, Gemini, Perplexity, Grok, Copilot, ElevenLabs — on your VPN. If the VPN drops, AI apps close and the firewall blocks direct connections to Anthropic and ElevenLabs. When the VPN has been stable for 15 seconds, the apps reopen. Built for the **Happ** VPN client in TUN mode.
 
 | Platform | Status |
 |---|---|
@@ -11,13 +11,13 @@ Keeps AI apps — Claude, ChatGPT, Gemini, Perplexity, Grok, Copilot, ElevenLabs
 
 ## По-русски
 
-Программа следит, чтобы нейросети — Claude, ChatGPT, Gemini, Perplexity, Grok, Copilot, ElevenLabs — выходили в интернет только через VPN Happ.
+Программа следит, чтобы нейросети — Claude, ChatGPT, Gemini, Perplexity, Grok, Copilot, ElevenLabs — выходили в интернет только через VPN Happ. Запросы к Claude и ElevenLabs мимо VPN не пропускает файрвол, остальные программы нейросетей закрываются, пока VPN не работает.
 
-Пример: ты сидишь в Claude, VPN на минуту отвалился. Без программы Claude в эту минуту отправит запрос с твоего настоящего адреса, и аккаунт могут заблокировать. С программой Claude закроется сам, а запрос к Anthropic мимо VPN не выпустит файрвол компьютера. VPN вернулся и держится 15 секунд — Claude откроется снова.
+Пример: ты сидишь в Claude, VPN на минуту отключился. Без программы Claude в эту минуту отправит запрос с твоего настоящего адреса; Anthropic работает не во всех странах и за такие запросы может заблокировать аккаунт. С программой Claude закроется сам, а запрос к Anthropic мимо VPN не пропустит файрвол компьютера. VPN снова работает 15 секунд подряд — Claude запустится снова.
 
 | Система | Что есть |
 |---|---|
 | Мак (macOS 15 и новее) | готово — [как поставить](mac/README.md) |
 | Windows | готовой версии нет — [как собрать по описанию](windows/README.md) |
 
-Полное описание правил и десять проверок, по которым видно, что программа работает, — [spec.md](spec.md). По нему нейросеть соберёт версию для другой системы.
+Полное описание правил и одиннадцать проверок, по которым видно, что программа работает, — [spec.md](spec.md). По нему можно попробовать собрать версию для другой системы своей нейросетью.
