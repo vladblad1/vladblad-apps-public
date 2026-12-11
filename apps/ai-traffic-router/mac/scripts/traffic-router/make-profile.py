@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Профиль для браузеров: сайты и расширения ИИ ходят только через прокси Happ.
 
-Решение Влада 04.10.2026 («делаем»), разбор —
 Политика Chromium ProxySettings: обязательный PAC (ProxyPacMandatory) — адреса ИИ
 идут на 127.0.0.1:10809 без запасного DIRECT; Happ выключен — эти сайты не открываются,
 остальные сайты идут как раньше. Действует на Google Chrome и Chrome Canary,
@@ -22,12 +21,12 @@ AI_DOMAINS = [
     "claudemcpcontent.com", "claude.app",  # Codex 07.10.2026: окна MCP и предпросмотр
     # OpenAI
     "openai.com", "chatgpt.com", "oaistatic.com", "oaiusercontent.com",
-    # Google: только нейросети — Gmail, Документы, Календарь, Диск идут напрямую (Влад 07.10.2026)
+    # Google: только нейросети — Gmail, Документы, Календарь, Диск идут напрямую
     "gemini.google.com", "notebooklm.google.com", "notebooklm.google", "aistudio.google.com",
     "antigravity.google", "antigravity.google.com",
-    # Perplexity, Grok, Copilot (Влад 07.10.2026; DeepSeek пусть ходит напрямую)
+    # Perplexity, Grok, Copilot (DeepSeek ходит напрямую)
     "perplexity.ai", "pplx.ai", "grok.com", "x.ai", "copilot.microsoft.com",
-    # ElevenLabs: сайт, читалка ElevenReader, ассистент 11.ai (Влад 07.10.2026)
+    # ElevenLabs: сайт, читалка ElevenReader, ассистент 11.ai
     "elevenlabs.io", "elevenreader.io", "11.ai",
     # расширения, которые ходят к нейросетям
     "tldv.io", "deepl.com",
@@ -64,7 +63,7 @@ for domain, name in BROWSERS.items():
         },
     })
 # Окно Codex в ChatGPT.app (bundle id com.openai.codex) — встроенный Chromium, читает те же политики.
-# Весь его HTTP — через прокси Happ (04.10.2026, Влад: «проверяй окно Codex»): без этого окно идёт
+# Весь его HTTP — через прокси Happ: без этого окно идёт
 # туннелем Happ, а при выключенном Happ — напрямую, пока сторож его не закроет.
 payloads.append({
     "PayloadType": "com.openai.codex",
@@ -85,7 +84,7 @@ profile = {
     "PayloadUUID": str(uuid.uuid5(ns, "profile-v3-ai-sites")).upper(),
     "PayloadDisplayName": "ИИ в браузерах и окне Codex — только через Happ",
     "PayloadDescription": "Claude, ChatGPT, tl;dv, DeepL в Chrome и Canary, а также окно Codex в ChatGPT ходят только через прокси Happ (127.0.0.1:10809). Happ выключен — эти сайты не открываются. Удалить: Системные настройки → Профили.",
-    "PayloadOrganization": "Life OS",
+    "PayloadOrganization": "AI Traffic Router",
     "PayloadScope": "System",
     "PayloadRemovalDisallowed": False,
     "PayloadContent": payloads,

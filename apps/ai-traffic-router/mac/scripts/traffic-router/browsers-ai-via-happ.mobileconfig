@@ -75,7 +75,7 @@
 	<key>PayloadIdentifier</key>
 	<string>local.lifeos.ai-via-happ</string>
 	<key>PayloadOrganization</key>
-	<string>Life OS</string>
+	<string>AI Traffic Router</string>
 	<key>PayloadRemovalDisallowed</key>
 	<false/>
 	<key>PayloadScope</key>

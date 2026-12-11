@@ -15,28 +15,27 @@ rm -rf "$M" "$HOME/Applications/AI Traffic Router.app" "$HOME/Applications/Traff
 /usr/bin/python3 - <<'PY' || { echo "Прокси из настроек Claude Code и Codex убрать не удалось — покажи это окно своему Claude Code."; exit 1; }
 import json, os
 keys = ("HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY")
+# Копии нет — настройки уже возвращены прошлым снятием: файл не трогать (Codex 11.12.2026)
 p = os.path.expanduser("~/.claude/settings.json")
-if os.path.exists(p):
+b = p + ".before-traffic-router"
+if os.path.exists(p) and os.path.exists(b):
     data = json.load(open(p))
-    b = p + ".before-traffic-router"
-    old = (json.load(open(b)).get("env", {}) if os.path.exists(b) else {})
+    old = json.load(open(b)).get("env", {})
     env = data.setdefault("env", {})
     for k in keys:
         env.pop(k, None)
         if k in old:
             env[k] = old[k]
     json.dump(data, open(p, "w"), ensure_ascii=False, indent=2)
-    if os.path.exists(b):
-        os.remove(b)  # иначе после новой установки и снятия вернулись бы настройки первой установки
+    os.remove(b)  # иначе после новой установки и снятия вернулись бы настройки первой установки
     print("Claude Code: прокси вернул как было до установки")
 e = os.path.expanduser("~/.codex/.env")
-if os.path.exists(e):
-    b = e + ".before-traffic-router"
-    old = [l for l in (open(b).read().splitlines() if os.path.exists(b) else []) if l.split("=", 1)[0] in keys]
+b = e + ".before-traffic-router"
+if os.path.exists(e) and os.path.exists(b):
+    old = [l for l in open(b).read().splitlines() if l.split("=", 1)[0] in keys]
     lines = [l for l in open(e).read().splitlines() if l.split("=", 1)[0] not in keys] + old
     open(e, "w").write("\n".join(lines) + ("\n" if lines else ""))
-    if os.path.exists(b):
-        os.remove(b)
+    os.remove(b)
     print("Codex: прокси вернул как было до установки")
 PY
 

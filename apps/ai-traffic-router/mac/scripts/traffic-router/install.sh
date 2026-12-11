@@ -49,8 +49,9 @@ rm -f "$BIN.new"
 install -o root -g wheel -m 644 "$SRC/com.lifeos.traffic-router.boot-lock.plist" "$PLIST"
 # Первая установка посреди дня — как перезапуск службы: ворота нужны только после загрузки Мака,
 # днём закрывает сторож. Иначе установка закрыла бы Claude, из которого её запустили (Codex 11.12.2026).
-if [ ! -f "$DIR/traffic-router-status.json" ]; then
-  B=$(sysctl -n kern.boottime | sed -E 's/^\{ sec = ([0-9]+),.*/\1/')
+# Файл от прошлой загрузки (снятие → перезагрузка → установка) — тоже первая установка в этой загрузке.
+B=$(sysctl -n kern.boottime | sed -E 's/^\{ sec = ([0-9]+),.*/\1/')
+if ! grep -qE "\"boot\": $B[,}]" "$DIR/traffic-router-status.json" 2>/dev/null; then
   echo "{\"boot\": $B, \"gate\": \"skipped\", \"gate_since\": \"$(date '+%Y-%m-%d %H:%M:%S')\"}" > "$DIR/traffic-router-status.json"
 fi
 sleep 2
@@ -70,3 +71,6 @@ if [ -z "$EN" ]; then echo "не нашёл активную сетевую ка
 elif C --interface "$EN"; then echo "ПЛОХО: запрос к Anthropic прошёл мимо Happ через $EN — защита не работает"; exit 1
 else echo "хорошо: мимо Happ ($EN) не прошёл"; fi
 if C; then echo "хорошо: через Happ проходит"; else echo "ПЛОХО: через Happ не прошёл — включён ли Happ?"; exit 1; fi
+# Claude Code и Codex ходят через прокси Happ, а не через TUN — проверить и его (Codex 11.12.2026)
+if curl -s -m 6 -x http://127.0.0.1:10809 -o /dev/null https://api.anthropic.com; then echo "хорошо: прокси Happ 127.0.0.1:10809 пропускает"
+else echo "ПЛОХО: прокси Happ 127.0.0.1:10809 не пропускает — Claude Code и Codex не выйдут в сеть. Включён ли в Happ прокси без пароля?"; exit 1; fi
