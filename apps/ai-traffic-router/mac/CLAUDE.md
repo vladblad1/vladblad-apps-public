@@ -49,10 +49,11 @@ sudo /usr/bin/python3 /usr/local/libexec/lifeos-traffic-router-boot-lock.py --ch
 /usr/bin/python3 "$HOME/Applications/AI Traffic Router.app/Contents/Resources/state.py" list
 ```
 
-Установщик сам делает два запроса к Anthropic:
+Установщик сам делает три запроса к Anthropic:
 
 - мимо Happ через сетевую карту — должен **не пройти**;
-- через Happ — должен **пройти**.
+- через Happ — должен **пройти**;
+- через прокси Happ `127.0.0.1:10809` — должен **пройти**.
 
 Дальше проверь всё целиком:
 
