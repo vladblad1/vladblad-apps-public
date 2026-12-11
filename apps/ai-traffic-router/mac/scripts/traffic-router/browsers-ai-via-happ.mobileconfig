@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadDisplayName</key>
+			<string>Google Chrome: ИИ только через Happ</string>
+			<key>PayloadIdentifier</key>
+			<string>local.lifeos.ai-via-happ.com.google.Chrome</string>
+			<key>PayloadType</key>
+			<string>com.google.Chrome</string>
+			<key>PayloadUUID</key>
+			<string>05FC28AD-1A7A-50CD-AFF3-8A26A29F2E58</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>ProxySettings</key>
+			<dict>
+				<key>ProxyMode</key>
+				<string>pac_script</string>
+				<key>ProxyPacMandatory</key>
+				<true/>
+				<key>ProxyPacUrl</key>
+				<string>data:application/x-ns-proxy-autoconfig;base64,ZnVuY3Rpb24gRmluZFByb3h5Rm9yVVJMKHVybCwgaG9zdCkgewogIHZhciBkID0gWyJhbnRocm9waWMuY29tIiwgImNsYXVkZS5haSIsICJjbGF1ZGUuY29tIiwgImNsYXVkZXVzZXJjb250ZW50LmNvbSIsICJjbGF1ZGVtY3Bjb250ZW50LmNvbSIsICJjbGF1ZGUuYXBwIiwgIm9wZW5haS5jb20iLCAiY2hhdGdwdC5jb20iLCAib2Fpc3RhdGljLmNvbSIsICJvYWl1c2VyY29udGVudC5jb20iLCAiZ2VtaW5pLmdvb2dsZS5jb20iLCAibm90ZWJvb2tsbS5nb29nbGUuY29tIiwgIm5vdGVib29rbG0uZ29vZ2xlIiwgImFpc3R1ZGlvLmdvb2dsZS5jb20iLCAiYW50aWdyYXZpdHkuZ29vZ2xlIiwgImFudGlncmF2aXR5Lmdvb2dsZS5jb20iLCAicGVycGxleGl0eS5haSIsICJwcGx4LmFpIiwgImdyb2suY29tIiwgInguYWkiLCAiY29waWxvdC5taWNyb3NvZnQuY29tIiwgImVsZXZlbmxhYnMuaW8iLCAiZWxldmVucmVhZGVyLmlvIiwgIjExLmFpIiwgInRsZHYuaW8iLCAiZGVlcGwuY29tIl07CiAgZm9yICh2YXIgaSA9IDA7IGkgPCBkLmxlbmd0aDsgaSsrKSB7CiAgICBpZiAoaG9zdCA9PSBkW2ldIHx8IGRuc0RvbWFpbklzKGhvc3QsICIuIiArIGRbaV0pKSByZXR1cm4gIlBST1hZIDEyNy4wLjAuMToxMDgwOSI7CiAgfQogIHJldHVybiAiRElSRUNUIjsKfQo=</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>PayloadDisplayName</key>
+			<string>Chrome Canary: ИИ только через Happ</string>
+			<key>PayloadIdentifier</key>
+			<string>local.lifeos.ai-via-happ.com.google.Chrome.canary</string>
+			<key>PayloadType</key>
+			<string>com.google.Chrome.canary</string>
+			<key>PayloadUUID</key>
+			<string>F1D1081E-19CC-5F96-AECB-5A470FAAC71B</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>ProxySettings</key>
+			<dict>
+				<key>ProxyMode</key>
+				<string>pac_script</string>
+				<key>ProxyPacMandatory</key>
+				<true/>
+				<key>ProxyPacUrl</key>
+				<string>data:application/x-ns-proxy-autoconfig;base64,ZnVuY3Rpb24gRmluZFByb3h5Rm9yVVJMKHVybCwgaG9zdCkgewogIHZhciBkID0gWyJhbnRocm9waWMuY29tIiwgImNsYXVkZS5haSIsICJjbGF1ZGUuY29tIiwgImNsYXVkZXVzZXJjb250ZW50LmNvbSIsICJjbGF1ZGVtY3Bjb250ZW50LmNvbSIsICJjbGF1ZGUuYXBwIiwgIm9wZW5haS5jb20iLCAiY2hhdGdwdC5jb20iLCAib2Fpc3RhdGljLmNvbSIsICJvYWl1c2VyY29udGVudC5jb20iLCAiZ2VtaW5pLmdvb2dsZS5jb20iLCAibm90ZWJvb2tsbS5nb29nbGUuY29tIiwgIm5vdGVib29rbG0uZ29vZ2xlIiwgImFpc3R1ZGlvLmdvb2dsZS5jb20iLCAiYW50aWdyYXZpdHkuZ29vZ2xlIiwgImFudGlncmF2aXR5Lmdvb2dsZS5jb20iLCAicGVycGxleGl0eS5haSIsICJwcGx4LmFpIiwgImdyb2suY29tIiwgInguYWkiLCAiY29waWxvdC5taWNyb3NvZnQuY29tIiwgImVsZXZlbmxhYnMuaW8iLCAiZWxldmVucmVhZGVyLmlvIiwgIjExLmFpIiwgInRsZHYuaW8iLCAiZGVlcGwuY29tIl07CiAgZm9yICh2YXIgaSA9IDA7IGkgPCBkLmxlbmd0aDsgaSsrKSB7CiAgICBpZiAoaG9zdCA9PSBkW2ldIHx8IGRuc0RvbWFpbklzKGhvc3QsICIuIiArIGRbaV0pKSByZXR1cm4gIlBST1hZIDEyNy4wLjAuMToxMDgwOSI7CiAgfQogIHJldHVybiAiRElSRUNUIjsKfQo=</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>PayloadDisplayName</key>
+			<string>Окно Codex: всё через Happ</string>
+			<key>PayloadIdentifier</key>
+			<string>local.lifeos.ai-via-happ.com.openai.codex</string>
+			<key>PayloadType</key>
+			<string>com.openai.codex</string>
+			<key>PayloadUUID</key>
+			<string>DD0470BD-4F6E-5B5C-8AA4-17EC9ECA2E8A</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>ProxySettings</key>
+			<dict>
+				<key>ProxyBypassList</key>
+				<string>&lt;local&gt;;localhost;127.0.0.1;::1</string>
+				<key>ProxyMode</key>
+				<string>fixed_servers</string>
+				<key>ProxyServer</key>
+				<string>127.0.0.1:10809</string>
+			</dict>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Claude, ChatGPT, tl;dv, DeepL в Chrome и Canary, а также окно Codex в ChatGPT ходят только через прокси Happ (127.0.0.1:10809). Happ выключен — эти сайты не открываются. Удалить: Системные настройки → Профили.</string>
+	<key>PayloadDisplayName</key>
+	<string>ИИ в браузерах и окне Codex — только через Happ</string>
+	<key>PayloadIdentifier</key>
+	<string>local.lifeos.ai-via-happ</string>
+	<key>PayloadOrganization</key>
+	<string>Life OS</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadScope</key>
+	<string>System</string>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>DCDAFB0B-EF04-5E6A-8783-490CCFA404EA</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

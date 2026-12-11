@@ -1,0 +1,65 @@
+#!/bin/bash
+# AI Traffic Router: ставит обе службы «ИИ только через Happ». Решение Влада 07.10.2026.
+#   boot-lock — с правами администратора, с загрузки Мака: правило файрвола для Anthropic
+#               и ворота для ChatGPT, Gemini, Perplexity, Grok, Copilot, ElevenLabs;
+#   guard     — служба пользователя: закрывает нейросети, когда Happ выключен.
+# Заодно снимает прежние службы com.lifeos.ai-boot-lock и com.lifeos.ai-vpn-guard (до 07.10 — папка ai-vpn-only).
+#   sudo bash install.sh          — поставить
+#   sudo bash install.sh remove   — снять всё
+set -e
+[ "$(id -u)" = 0 ] || { echo "Нужен пароль администратора: sudo bash $0"; exit 1; }
+SRC="$(cd "$(dirname "$0")" && pwd)"
+U=$(stat -f %u /dev/console)
+UH=$(dscl . -read "/Users/$(id -un "$U")" NFSHomeDirectory | sed 's/^NFSHomeDirectory: //')
+PLIST=/Library/LaunchDaemons/com.lifeos.traffic-router.boot-lock.plist
+BIN=/usr/local/libexec/lifeos-traffic-router-boot-lock.py
+GPLIST="$UH/Library/LaunchAgents/com.lifeos.traffic-router.guard.plist"
+DIR="/Library/Application Support/LifeOS"
+ANCHOR=com.apple/250.lifeos-ai-anthropic
+
+# прежние имена
+launchctl bootout system/com.lifeos.ai-boot-lock 2>/dev/null || true
+rm -f /Library/LaunchDaemons/com.lifeos.ai-boot-lock.plist /usr/local/libexec/lifeos-ai-boot-lock.py
+launchctl bootout "gui/$U/com.lifeos.ai-vpn-guard" 2>/dev/null || true
+rm -f "$UH/Library/LaunchAgents/com.lifeos.ai-vpn-guard.plist"
+
+launchctl bootout system "$PLIST" 2>/dev/null || true
+launchctl bootout "gui/$U" "$GPLIST" 2>/dev/null || true
+if [ "$1" = "remove" ]; then
+  pfctl -a "$ANCHOR" -F rules 2>/dev/null || true
+  rm -f "$PLIST" "$BIN" "$GPLIST"
+  echo "AI Traffic Router снят: правило для Anthropic убрано, ворота и сторож выключены."
+  exit 0
+fi
+
+# сначала сторож: служба администратора при старте смотрит, работает ли он
+# __HOME__ и __KIT__ в файлах комплекта — папка пользователя и папка самого комплекта
+T() { /usr/bin/python3 -c 'import sys; print(open(sys.argv[1]).read().replace("__HOME__", sys.argv[2]).replace("__KIT__", sys.argv[3]), end="")' "$1" "$UH" "$SRC"; }
+sudo -u "#$U" mkdir -p "$UH/Library/LaunchAgents" "$UH/Library/Logs"
+T "$SRC/com.lifeos.traffic-router.guard.plist" | sudo -u "#$U" tee "$GPLIST" >/dev/null
+launchctl enable "gui/$U/com.lifeos.traffic-router.guard"
+launchctl bootstrap "gui/$U" "$GPLIST"
+
+mkdir -p /usr/local/libexec "$DIR"
+[ -f "$DIR/traffic-router.json" ] || echo '{"firewall": true, "boot_gate": true}' > "$DIR/traffic-router.json"
+chown root:wheel "$DIR/traffic-router.json"; chmod 644 "$DIR/traffic-router.json"
+T "$SRC/boot-lock.py" > "$BIN.new"
+install -o root -g wheel -m 755 "$BIN.new" "$BIN"
+rm -f "$BIN.new"
+install -o root -g wheel -m 644 "$SRC/com.lifeos.traffic-router.boot-lock.plist" "$PLIST"
+sleep 2
+launchctl bootstrap system "$PLIST"
+sleep 3
+echo "--- правило файрвола:"
+pfctl -a "$ANCHOR" -sr 2>/dev/null
+echo "--- журнал:"
+tail -3 /Library/Logs/lifeos-traffic-router.log
+tail -2 "$UH/Library/Logs/traffic-router-guard.log" 2>/dev/null || true
+echo "--- проверка: запрос к Anthropic мимо Happ (через Wi-Fi) должен не пройти"
+C() { curl -s -m 6 --noproxy '*' --resolve api.anthropic.com:443:160.79.104.10 -o /dev/null "$@" https://api.anthropic.com; }
+# сетевая карта, на которой сейчас есть связь (Wi-Fi или кабель)
+EN=""; for i in $(ifconfig -l); do case $i in en*) ifconfig "$i" | grep -q 'status: active' && { EN=$i; break; };; esac; done
+if [ -z "$EN" ]; then echo "не нашёл активную сетевую карту — проверку мимо Happ пропускаю"
+elif C --interface "$EN"; then echo "ПЛОХО: запрос к Anthropic прошёл мимо Happ через $EN — защита не работает"; exit 1
+else echo "хорошо: мимо Happ ($EN) не прошёл"; fi
+if C; then echo "хорошо: через Happ проходит"; else echo "через Happ не прошёл — включён ли Happ?"; fi
