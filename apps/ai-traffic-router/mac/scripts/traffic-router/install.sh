@@ -67,9 +67,10 @@ C() { curl -s -m 6 --noproxy '*' --resolve api.anthropic.com:443:160.79.104.10 -
 # Проверка не прошла — установка не «готово» (Codex 11.12.2026): окно установки скажет об этом
 # сетевая карта, на которой сейчас есть связь (Wi-Fi или кабель)
 EN=""; for i in $(ifconfig -l); do case $i in en*) ifconfig "$i" | grep -q 'status: active' && { EN=$i; break; };; esac; done
-if [ -z "$EN" ]; then echo "не нашёл активную сетевую карту — проверку мимо Happ пропускаю"
+if [ -z "$EN" ]; then echo "Не удалось проверить прямой выход: нет активной сетевой карты. Повтори через «Проверить обход»."
 elif C --interface "$EN"; then echo "ПЛОХО: запрос к Anthropic прошёл мимо Happ через $EN — защита не работает"; exit 1
-else echo "хорошо: мимо Happ ($EN) не прошёл"; fi
+elif [ "$?" -eq 7 ]; then echo "Соединение мимо Happ ($EN) отклонено"
+else echo "Не удалось проверить прямой выход через $EN. Повтори через «Проверить обход»."; fi
 if C; then echo "хорошо: через Happ проходит"; else echo "ПЛОХО: через Happ не прошёл — включён ли Happ?"; exit 1; fi
 # Claude Code и Codex ходят через прокси Happ, а не через TUN — проверить и его (Codex 11.12.2026)
 if curl -s -m 6 -x http://127.0.0.1:10809 -o /dev/null https://api.anthropic.com; then echo "хорошо: прокси Happ 127.0.0.1:10809 пропускает"

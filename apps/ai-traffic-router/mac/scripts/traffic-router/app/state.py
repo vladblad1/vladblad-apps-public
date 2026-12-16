@@ -619,6 +619,7 @@ def cmd_test():
     rows = []
     # ElevenLabs — адрес из DNS, как его получит скрипт; Anthropic — закреплённый адрес из его сети
     for who, host, ip in (("Anthropic", PROBE_HOST, PROBE_IP), ("ElevenLabs", ELEVEN_PROBE, None)):
+        start = len(rows)
         for iface, addr in sorted(ifaces_with_ipv4().items()):
             if iface == "lo0" or iface.startswith("utun") or addr.startswith("169.254."):
                 continue
@@ -628,11 +629,14 @@ def cmd_test():
                 title += f" — проверить не удалось (код curl {code})"
             rows.append({"title": title, "expect": "не пройти",
                          "passed": res == "passed", "good": res == "blocked"})
+        if len(rows) == start:
+            rows.append({"title": f"{who} — нет сетевой карты с IPv4 для прямой проверки",
+                         "expect": "не пройти", "passed": False, "good": False})
         res, code = curl(host=host, ip=ip)
         title = f"{who} через Happ" + (f" — проверить не удалось (код curl {code})" if res == "error" else "")
         rows.append({"title": title, "expect": "пройти", "passed": res == "passed", "good": res == "passed"})
     good = all(r["good"] for r in rows)
-    answer(good, "Обхода нет: Anthropic и ElevenLabs доступны только через Happ." if good
+    answer(good, "Пробы прошли на указанных сетевых картах. Для Anthropic проверен только IPv4." if good
            else "Есть расхождение — смотри строки с красной меткой.", rows=rows)
 
 
