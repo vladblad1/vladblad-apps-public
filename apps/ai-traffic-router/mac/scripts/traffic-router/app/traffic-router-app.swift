@@ -361,10 +361,10 @@ struct ContentView: View {
     @EnvironmentObject var model: Model
 
     var body: some View {
-        Group {
+        Form {
+            if let d = model.data { header(d) }
+            RouterUpdateSection()
             if let d = model.data {
-                Form {
-                    header(d)
                     happSection(d)
                     switchSection(d)
                     appsSection(d)
@@ -372,24 +372,23 @@ struct ContentView: View {
                     routesSection(d)
                     testSection()
                     journalSection(d)
-                }
-                .formStyle(.grouped)
             } else if let e = model.loadError {
                 ContentUnavailableView("Нет данных", systemImage: "exclamationmark.triangle", description: Text(e))
             } else {
                 ProgressView()
             }
         }
+        .formStyle(.grouped)
         .frame(minWidth: 640, minHeight: 560)
         .navigationTitle("AI Traffic Router")
         .navigationSubtitle(model.data.map { "обновлено в \($0.generated)" } ?? "")
         .toolbar {
             ToolbarItem {
                 Button { Task { await model.refresh() } } label: {
-                    Label("Обновить", systemImage: "arrow.clockwise")
+                    Label("Обновить данные", systemImage: "arrow.clockwise")
                 }
                 .keyboardShortcut("r")
-                .help("Обновить (⌘R); само обновляется раз в 5 секунд")
+                .help("Обновить данные о защите (⌘R). Данные обновляются каждые 5 секунд.")
             }
         }
         .alert(model.confirmOff.map { "Выключить «\($0.title)»?" } ?? "",
@@ -679,11 +678,13 @@ enum Opener {
 }
 
 struct StatusLabel: View {
+    let updateAvailable: Bool
     let level: String?
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Image(nsImage: Self.icon(level))
+        Image(nsImage: updateAvailable ? Self.marked(Self.icon(level)) : Self.icon(level))
+            .accessibilityLabel(updateAvailable ? "AI Traffic Router. Доступно обновление" : "AI Traffic Router")
             .onAppear { Opener.open = { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) } }
     }
 
@@ -706,6 +707,7 @@ struct StatusLabel: View {
 }
 
 struct StatusMenu: View {
+    @EnvironmentObject var updates: RouterUpdates
     @EnvironmentObject var model: Model
     @Environment(\.openWindow) private var openWindow
 
@@ -718,6 +720,14 @@ struct StatusMenu: View {
         }
         Divider()
         Button("Открыть AI Traffic Router") { show() }
+        if let release = updates.offer {
+            Button("Доступна версия \(release.version)") { show() }
+        }
+        Button("Проверить обновления") {
+            show()
+            Task { await updates.perform(.check) }
+        }
+        .disabled(updates.action != nil)
         Button("Проверить обход") {
             show()
             Task { await model.test() }
@@ -750,6 +760,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct TrafficRouterApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var model = Model()
+    @StateObject private var updates = RouterUpdates()
     private static let background = CommandLine.arguments.contains("--background")
 
     // Новый значок macOS ставит левее всех — за стрелку Hidden Bar, где его не видно.
@@ -762,6 +773,7 @@ struct TrafficRouterApp: App {
     var body: some Scene {
         Window("AI Traffic Router", id: "main") {
             ContentView()
+                .environmentObject(updates)
                 .environmentObject(model)
                 // Значок в Dock — только пока открыто окно (в Info.plist LSUIElement).
                 .onAppear {
@@ -780,9 +792,208 @@ struct TrafficRouterApp: App {
         .commands { CommandGroup(replacing: .newItem) {} }
 
         MenuBarExtra {
-            StatusMenu().environmentObject(model)
+            StatusMenu().environmentObject(model).environmentObject(updates)
         } label: {
-            StatusLabel(level: model.data?.level)
+            StatusLabel(updateAvailable: updates.offer != nil, level: model.data?.level)
         }
+    }
+}
+
+// MARK: - Обновления AI Traffic Router
+
+// Проверка на GitHub, срок напоминания и запуск установки остаются в update.py.
+// Короткий ответ без описания выпуска допустим при ошибке и при отсутствии обновлений.
+struct RouterUpdate: Decodable {
+    let token: String?
+    let current: String?
+    let available: Bool?
+    let version: String?
+    let changes: String?
+    let fixes: String?
+    let admin: Bool?
+    let interruption: Bool?
+    let deferred: Bool?
+    let message: String?
+    let ok: Bool?
+}
+
+struct RouterRelease: Equatable {
+    let version: String
+    let token: String
+    let changes: String
+    let fixes: String
+    let admin: Bool
+    let interruption: Bool
+
+    init?(_ result: RouterUpdate) {
+        guard result.available == true, result.deferred == false,
+              let version = result.version, !version.isEmpty,
+              let token = result.token, token.count == 64,
+              let changes = result.changes, let fixes = result.fixes,
+              let admin = result.admin, let interruption = result.interruption else { return nil }
+        self.version = version
+        self.token = token
+        self.changes = changes
+        self.fixes = fixes
+        self.admin = admin
+        self.interruption = interruption
+    }
+}
+
+@MainActor
+final class RouterUpdates: ObservableObject {
+    enum Action: String {
+        case status, check, later, install
+
+        var progress: String {
+            switch self {
+            case .status, .check: return "Проверяю обновления…"
+            case .later: return "Откладываю напоминание…"
+            case .install: return "Готовлю обновление…"
+            }
+        }
+    }
+
+    @Published private(set) var current = ""
+    @Published private(set) var offer: RouterRelease?
+    @Published private(set) var message = ""
+    @Published private(set) var failed = false
+    @Published private(set) var action: Action?
+
+    init() {
+        // При входе окно может оставаться закрытым. Срок суточной проверки знает update.py.
+        Task { [weak self] in
+            while self != nil {
+                await self?.perform(.status)
+                do { try await Task.sleep(nanoseconds: 900_000_000_000) } catch { return }
+            }
+        }
+    }
+
+    func perform(_ request: Action, displayed: RouterRelease? = nil) async {
+        guard action == nil else { return }
+        let script = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".ai-traffic-router/update.py")
+        var args = ["-I", script.path, request.rawValue]
+        if request == .later || request == .install {
+            // Нельзя подтвердить другую версию, даже если список обновился в момент нажатия.
+            guard let displayed, displayed == offer else { return }
+            args.append(displayed.version)
+            if request == .install { args.append(displayed.token) }
+        }
+        action = request
+        defer { action = nil }
+        let (data, _) = await Model.run(args)
+        guard let result = try? JSONDecoder().decode(RouterUpdate.self, from: data),
+              result.ok != nil || result.available != nil else {
+            fail("Программа обновления не ответила. Нажми «Проверить обновления» ещё раз.")
+            return
+        }
+        if let number = result.current, !number.isEmpty { current = number }
+        let note = result.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard result.ok != false else {
+            fail(note.isEmpty ? "Команда не выполнена. Проверь обновления ещё раз." : note)
+            return
+        }
+        failed = false
+        offer = nil
+        switch request {
+        case .later:
+            message = note.isEmpty ? "Напомню об обновлении через сутки." : note
+        case .install:
+            message = note.isEmpty ? "Продолжи установку в Терминале. После обновления программа перезапустится." : note
+        case .status, .check:
+            if result.deferred == true {
+                message = "Напоминание об обновлении отложено."
+            } else if result.available == false {
+                message = note.isEmpty ? "Новых версий не найдено." : note
+            } else if !current.isEmpty, let release = RouterRelease(result) {
+                offer = release
+                message = note
+            } else {
+                fail("Не удалось прочитать сведения о версии. Проверь обновления ещё раз.")
+            }
+        }
+    }
+
+    private func fail(_ detail: String) {
+        offer = nil
+        failed = true
+        message = detail
+    }
+}
+
+struct RouterUpdateSection: View {
+    @EnvironmentObject private var updates: RouterUpdates
+
+    var body: some View {
+        Section {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    if let release = updates.offer {
+                        Label("Доступна версия \(release.version)", systemImage: "arrow.down.circle.fill")
+                            .font(.headline).foregroundStyle(.tint)
+                    }
+                    if !updates.current.isEmpty { Text("Установлена версия \(updates.current)") }
+                    if let action = updates.action {
+                        Text(action.progress).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                if updates.action != nil { ProgressView().controlSize(.small) }
+                Button("Проверить обновления") { Task { await updates.perform(.check) } }
+                    .help("Программа проверяет обновления на GitHub раз в сутки. Нажми, чтобы проверить сейчас.")
+            }
+            if updates.action == nil, !updates.message.isEmpty {
+                Text(verbatim: updates.message)
+                    .foregroundStyle(updates.failed ? Color.red : Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let release = updates.offer {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Что нового").bold()
+                    Text(verbatim: release.changes.isEmpty ? "Новые функции не указаны." : release.changes)
+                    Text("Что исправили").bold().padding(.top, 2)
+                    Text(verbatim: release.fixes.isEmpty ? "Исправления не указаны." : release.fixes)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Откроется Терминал. После установки AI Traffic Router перезапустится.")
+                    Text(release.admin ? "Понадобится пароль администратора Мака." : "Пароль администратора не нужен.")
+                    Text(release.interruption ? "Во время обновления связь с интернетом может прерваться."
+                                              : "Связь с интернетом сохранится.")
+                    HStack {
+                        Button("Обновить") { Task { await updates.perform(.install, displayed: release) } }
+                            .buttonStyle(.borderedProminent)
+                        Button("Напомнить позже") { Task { await updates.perform(.later, displayed: release) } }
+                            .buttonStyle(.bordered)
+                            .help("Напомнить об этой версии через сутки")
+                    }
+                    .padding(.top, 4)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        } header: {
+            Text("Обновления AI Traffic Router")
+        }
+        .disabled(updates.action != nil)
+    }
+}
+
+extension StatusLabel {
+    // MenuBarExtra получает готовую картинку. Цвет щита по-прежнему показывает состояние защиты.
+    static func marked(_ shield: NSImage) -> NSImage {
+        let size = NSSize(width: shield.size.width + 3, height: max(18, shield.size.height))
+        let image = NSImage(size: size, flipped: false) { rect in
+            let origin = NSPoint(x: 0, y: (rect.height - shield.size.height) / 2)
+            shield.draw(at: origin, from: .zero, operation: .sourceOver, fraction: 1)
+            let dot = NSRect(x: rect.maxX - 8, y: rect.maxY - 8, width: 8, height: 8)
+            NSColor.white.setFill()
+            NSBezierPath(ovalIn: dot).fill()
+            NSColor.systemBlue.setFill()
+            NSBezierPath(ovalIn: dot.insetBy(dx: 1, dy: 1)).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
     }
 }

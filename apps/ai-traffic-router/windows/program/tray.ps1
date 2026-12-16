@@ -5,10 +5,12 @@
 
 . (Join-Path $PSScriptRoot 'system.ps1')
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+. (Join-Path $PSScriptRoot 'update.ps1')
 
 # Второй значок не запускаем
 $mutex = New-Object Threading.Mutex($false, 'Local\AITrafficRouterTray')
 if (-not $mutex.WaitOne(0)) { exit 0 }
+. (Join-Path $PSScriptRoot 'tray-update.ps1')
 
 $colors = @{ green = [Drawing.Color]::FromArgb(46, 160, 67); orange = [Drawing.Color]::FromArgb(230, 140, 20)
              red = [Drawing.Color]::FromArgb(210, 45, 45); grey = [Drawing.Color]::FromArgb(140, 140, 140) }
@@ -19,8 +21,16 @@ foreach ($k in $colors.Keys) {
     $g.SmoothingMode = 'AntiAlias'
     $g.FillEllipse((New-Object Drawing.SolidBrush $colors[$k]), 3, 3, 26, 26)
     $g.DrawEllipse((New-Object Drawing.Pen ([Drawing.Color]::White), 2), 3, 3, 26, 26)
-    $g.Dispose()
     $icons[$k] = [Drawing.Icon]::FromHandle($bmp.GetHicon())
+    # Сохраняем цвет состояния под синей меткой со стрелкой.
+    $g.FillEllipse([Drawing.Brushes]::RoyalBlue, 12, 12, 20, 20)
+    $g.DrawEllipse([Drawing.Pens]::White, 12, 12, 19, 19)
+    $arrow = [Drawing.Pen]::new([Drawing.Color]::White, 3)
+    $g.DrawLine($arrow, 22, 15, 22, 26)
+    $g.DrawLine($arrow, 17, 21, 22, 26)
+    $g.DrawLine($arrow, 27, 21, 22, 26)
+    $icons[$k + '-new'] = [Drawing.Icon]::FromHandle($bmp.GetHicon())
+    $arrow.Dispose(); $g.Dispose(); $bmp.Dispose()
 }
 $names = @{ green = 'всё работает'; orange = 'есть предупреждение'; red = 'защита не работает'; grey = 'данных ещё нет' }
 
@@ -30,7 +40,7 @@ $tray.Icon = $icons.grey; $tray.Text = $TR.Name; $tray.Visible = $true
 # ---------- окно ----------
 
 $form = New-Object Windows.Forms.Form
-$form.Text = $TR.Name; $form.Width = 520; $form.Height = 430
+$form.Text = "$($TR.Name) $script:CurrentVersion"; $form.Width = 520; $form.Height = 490
 $form.StartPosition = 'CenterScreen'; $form.FormBorderStyle = 'FixedDialog'; $form.MaximizeBox = $false
 $form.Font = New-Object Drawing.Font('Segoe UI', 10)
 
@@ -70,9 +80,18 @@ $swGuard.Add_Click({
 })
 
 $btn = New-Object Windows.Forms.Button
-$btn.Left = 16; $btn.Top = 348; $btn.Width = 140; $btn.Text = 'Обновить'
+$btn.Left = 16; $btn.Top = 348; $btn.Width = 200; $btn.Height = 35; $btn.Text = 'Обновить состояние'
 $btn.Add_Click({ Update-View })
 $form.Controls.Add($btn)
+$checkButton = New-Object Windows.Forms.Button
+$checkButton.SetBounds(224, 348, 262, 35)
+$checkButton.Text = 'Проверить обновления'
+$checkButton.Add_Click({ Start-TrCheck $true })
+$form.Controls.Add($checkButton)
+$updateInfo = New-Object Windows.Forms.Label
+$updateInfo.SetBounds(16, 390, 470, 52)
+$updateInfo.Text = if ($script:UpdateState.available) { "Доступна версия $($script:UpdateState.available)." } else { "Установлена версия $script:CurrentVersion." }
+$form.Controls.Add($updateInfo)
 
 $form.Add_FormClosing({ param($s, $e) if ($e.CloseReason -eq 'UserClosing') { $e.Cancel = $true; $form.Hide() } })
 
@@ -85,10 +104,13 @@ function Update-Icon {
     $status = Read-TrJson $TrStatusFile
     $guard = Read-TrJson $TrGuardFile
     $st = Get-IconState $status $guard (Get-TrNow)
-    if ($st.Color -ne $script:Color) {
-        $script:Color = $st.Color
-        $tray.Icon = $icons[$st.Color]
+    $key = $st.Color
+    if ($script:UpdateState.available) { $key += '-new' }
+    if ($key -ne $script:Color) {
+        $script:Color = $key
+        $tray.Icon = $icons[$key]
         $t = "$($TR.Name): $($names[$st.Color])"
+        if ($script:UpdateState.available) { $t = "Доступна $($script:UpdateState.available). $t" }
         if ($t.Length -gt 63) { $t = $t.Substring(0, 63) }
         $tray.Text = $t
     }
@@ -133,7 +155,8 @@ function Show-GuardEvents {
 
 $menu = New-Object Windows.Forms.ContextMenuStrip
 [void]$menu.Items.Add('Открыть окно', $null, { Update-View; $form.Show(); $form.Activate() })
-[void]$menu.Items.Add('Убрать значок до следующего входа', $null, { $tray.Visible = $false; [Windows.Forms.Application]::Exit() })
+$checkMenu = $menu.Items.Add('Проверить обновления', $null, { Update-View; $form.Show(); $form.Activate(); Start-TrCheck $true })
+$hideMenu = $menu.Items.Add('Убрать значок до следующего входа', $null, { $tray.Visible = $false; [Windows.Forms.Application]::Exit() })
 $tray.ContextMenuStrip = $menu
 $tray.Add_MouseClick({ param($s, $e) if ($e.Button -eq 'Left') { Update-View; $form.Show(); $form.Activate() } })
 
@@ -143,6 +166,7 @@ $timer.Interval = 2000
 $timer.Add_Tick({
     $script:Tick++
     Show-GuardEvents
+    try { Update-TrRelease } catch { $updateInfo.Text = 'Не удалось проверить обновление. Повторите позже.' }
     if ($form.Visible -and $script:Tick % 2 -eq 0) { Update-View } else { [void](Update-Icon) }
 })
 $timer.Start()

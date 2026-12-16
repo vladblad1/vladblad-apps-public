@@ -171,5 +171,8 @@ if ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows) {
     finally { Remove-Item -LiteralPath $lf -ErrorAction SilentlyContinue }
 }
 
+try { . (Join-Path $PSScriptRoot 'update-tests.ps1') }
+catch { Check "обновления: $($_.Exception.Message) $($_.ScriptStackTrace)" $false }
+
 Write-Host "Прошло: $($script:Pass), провалилось: $($script:Fail)"
 if ($script:Fail -gt 0) { exit 1 } else { exit 0 }

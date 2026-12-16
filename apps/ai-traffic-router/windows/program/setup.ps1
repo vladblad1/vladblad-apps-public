@@ -14,6 +14,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'system.ps1')
+. (Join-Path $PSScriptRoot 'update.ps1')
 
 $Source = $PSScriptRoot
 $Backup = '.before-traffic-router'
@@ -70,7 +71,7 @@ function Install-System {
     $log = @()
     # 1. Программа — в Program Files: туда пишет только администратор, а служба идёт от SYSTEM
     New-Item -ItemType Directory -Force -Path $TrInstallDir, $TrDataDir | Out-Null
-    foreach ($f in @('common.ps1', 'system.ps1', 'service.ps1', 'guard.ps1', 'tray.ps1', 'setup.ps1')) {
+    foreach ($f in $TrProgramFiles) {
         Copy-Item -LiteralPath (Join-Path $Source $f) -Destination $TrInstallDir -Force
     }
     $rm = Join-Path (Split-Path $Source -Parent) 'remove.cmd'
@@ -96,7 +97,7 @@ function Install-System {
         Stop-ScheduledTask -TaskPath $TR.TaskPath -TaskName $t -ErrorAction SilentlyContinue
         Unregister-ScheduledTask -TaskPath $TR.TaskPath -TaskName $t -Confirm:$false -ErrorAction SilentlyContinue
     }
-    Stop-TrScripts @('service.ps1', 'guard.ps1')
+    Stop-TrScripts @('service.ps1', 'guard.ps1', 'tray.ps1')
     $svcAction = New-ScheduledTaskAction -Execute $Ps -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$TrInstallDir\service.ps1`""
     Register-ScheduledTask -TaskPath $TR.TaskPath -TaskName $TR.TaskService -Action $svcAction -Trigger (New-ScheduledTaskTrigger -AtStartup) `
         -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest) -Settings $set | Out-Null

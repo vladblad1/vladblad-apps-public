@@ -17,6 +17,11 @@ GPLIST="$UH/Library/LaunchAgents/com.lifeos.traffic-router.guard.plist"
 DIR="/Library/Application Support/LifeOS"
 ANCHOR=com.apple/250.lifeos-ai-anthropic
 
+# При первом ручном переходе тоже оставляем выключенный сторож выключенным.
+preserve_guard=0
+if [ "$1" != --update ] && [ -f "$GPLIST" ] && launchctl print-disabled "gui/$U" | grep -Eq '"com[.]lifeos[.]traffic-router[.]guard" => (true|disabled)'; then
+  preserve_guard=1
+fi
 # прежние имена
 launchctl bootout system/com.lifeos.ai-boot-lock 2>/dev/null || true
 rm -f /Library/LaunchDaemons/com.lifeos.ai-boot-lock.plist /usr/local/libexec/lifeos-ai-boot-lock.py
@@ -37,8 +42,12 @@ fi
 T() { /usr/bin/python3 -c 'import sys; print(open(sys.argv[1]).read().replace("__HOME__", sys.argv[2]).replace("__KIT__", sys.argv[3]), end="")' "$1" "$UH" "$SRC"; }
 sudo -u "#$U" mkdir -p "$UH/Library/LaunchAgents" "$UH/Library/Logs"
 T "$SRC/com.lifeos.traffic-router.guard.plist" | sudo -u "#$U" tee "$GPLIST" >/dev/null
-launchctl enable "gui/$U/com.lifeos.traffic-router.guard"
-launchctl bootstrap "gui/$U" "$GPLIST"
+if [ "$preserve_guard" = 1 ] || { [ "$1" = --update ] && [[ "$2" = ??0 ]]; }; then
+  launchctl disable "gui/$U/com.lifeos.traffic-router.guard"
+else
+  launchctl enable "gui/$U/com.lifeos.traffic-router.guard"
+  launchctl bootstrap "gui/$U" "$GPLIST"
+fi
 
 mkdir -p /usr/local/libexec "$DIR"
 [ -f "$DIR/traffic-router.json" ] || echo '{"firewall": true, "boot_gate": true}' > "$DIR/traffic-router.json"
@@ -57,6 +66,31 @@ fi
 sleep 2
 launchctl bootstrap system "$PLIST"
 sleep 3
+if [ "$1" = --update ]; then
+  # В старом файле статуса ещё несколько секунд может быть «всё работает».
+  /usr/bin/python3 -I - "$DIR/traffic-router-status.json" "$2" <<'CHECK_SERVICE'
+import json, re, subprocess, sys, time
+from pathlib import Path
+
+status, switches = Path(sys.argv[1]), sys.argv[2]
+for _ in range(15):
+    result = subprocess.run(["/bin/launchctl", "print", "system/com.lifeos.traffic-router.boot-lock"],
+                            capture_output=True, text=True, timeout=3)
+    pid = re.search(r"^ *pid = ([0-9]+)$", result.stdout.expandtabs(), re.M)
+    try:
+        info = json.loads(status.read_bytes())
+    except (OSError, ValueError):
+        info = {}
+    if (pid and info.get("pid") == int(pid[1]) and time.time() - status.stat().st_mtime < 6
+            and info.get("firewall") == (switches[0] == "1")
+            and info.get("boot_gate") == (switches[1] == "1")):
+        break
+    time.sleep(1)
+else:
+    sys.exit("Не удалось подтвердить запуск новой службы защиты.")
+CHECK_SERVICE
+fi
+if [ "$1" = --update ] && [[ "$2" = 0?? ]]; then exit 0; fi
 echo "--- правило файрвола:"
 pfctl -a "$ANCHOR" -sr 2>/dev/null
 echo "--- журнал:"

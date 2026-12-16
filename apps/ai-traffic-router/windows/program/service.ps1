@@ -5,6 +5,14 @@
 # 2. ворота при загрузке: пока Happ не заработал устойчиво, программы нейросетей закрываются сразу;
 # 3. адреса ElevenLabs: раз в минуту спрашивает DNS и копит адреса 30 дней.
 
+# Если Windows перезагрузили в середине замены, сначала возвращаем прежние файлы.
+if ([IO.File]::Exists((Join-Path $PSScriptRoot 'pending-update.txt'))) {
+    . (Join-Path $PSScriptRoot 'update.ps1')
+    if (Restore-TrInterruptedUpdate $PSScriptRoot) {
+        . (Join-Path $PSScriptRoot 'service.ps1')
+        exit
+    }
+}
 . (Join-Path $PSScriptRoot 'system.ps1')
 
 New-Item -ItemType Directory -Force -Path $TrDataDir | Out-Null

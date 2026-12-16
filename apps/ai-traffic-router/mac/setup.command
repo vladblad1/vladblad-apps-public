@@ -116,9 +116,19 @@ try:
     svc, happ = data["service"], data["happ"]
     switches = {s["id"] for s in data["switches"] if s["on"] and s["available"]}
     report("Туннель и связь с Anthropic", happ["up"] and happ["proxy"], "проверь TUN и локальный прокси Happ.")
-    report("Службы и три выключателя", svc["running"] and svc["guard_running"] and
-           {"firewall", "boot_gate", "guard"} <= switches, "открой «Выключатели» и журнал под щитом.")
-    report("Состояние защиты", data["level"] == "ok", data.get("summary") or "открой окно щита.")
+    if sys.argv[2] == "update":
+        ids = ("firewall", "boot_gate", "guard")
+        available = {s["id"] for s in data["switches"] if s["available"]}
+        report("Службы и выбранные выключатели", set(ids) <= available and svc["running"]
+               and svc["guard_running"] == ("guard" in switches), "проверь службы.")
+        report("Состояние защиты", data["level"] == "ok" or
+               (data["level"] == "warn" and data["summary"].startswith("Выключено: ") and not set(ids) <= switches),
+               "проверь журнал.")
+        print("UPDATE_SWITCHES=" + "".join("1" if k in switches else "0" for k in ids))
+    else:
+        report("Службы и три выключателя", svc["running"] and svc["guard_running"] and
+               {"firewall", "boot_gate", "guard"} <= switches, "открой «Выключатели» и журнал под щитом.")
+        report("Состояние защиты", data["level"] == "ok", data.get("summary") or "открой окно щита.")
 except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
     report("Состояние программы", False, "программа не ответила. Проверь установку и журнал под щитом.")
 
@@ -133,6 +143,11 @@ PY
   cat "$DEST/CHECKLIST.md" || return 1
   return "$status"
 }
+
+if [ "$#" -eq 1 ] && [ "$1" = "--check-update" ]; then
+  check_install update
+  exit $?
+fi
 
 if [ "$#" -gt 0 ]; then
   [ "$#" -eq 1 ] && [ "$1" = "--check" ] || stop "допустимый параметр: --check"
@@ -152,7 +167,7 @@ if [ "$KIT" != "$DEST" ]; then
   say "Копирую комплект в $DEST"
   mkdir -p "$DEST"
   rsync -a --delete "$KIT/scripts" "$DEST/"
-  cp "$KIT"/CHECKLIST.md "$KIT"/README.md "$KIT"/CLAUDE.md "$KIT"/vpn-routing-rules.md "$KIT"/setup.command "$KIT"/remove.command "$DEST/"
+  cp "$KIT"/update.py "$KIT"/version.txt "$KIT"/CHECKLIST.md "$KIT"/README.md "$KIT"/CLAUDE.md "$KIT"/vpn-routing-rules.md "$KIT"/setup.command "$KIT"/remove.command "$DEST/"
 fi
 xattr -dr com.apple.quarantine "$DEST" 2>/dev/null || true
 chmod +x "$DEST"/*.command "$DEST/scripts/traffic-router/"*.command "$DEST/scripts/traffic-router/"*.sh "$DEST/scripts/traffic-router/app/build.sh"

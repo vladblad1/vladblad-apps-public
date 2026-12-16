@@ -9,7 +9,11 @@ Keeps AI apps — Claude, ChatGPT, Gemini, Perplexity, Grok, Copilot, ElevenLabs
 | macOS 15+ (Apple silicon and Intel) | ready — [install guide](mac/README.md) |
 | Windows 10/11 | beta: passed all 11 checks on a test Windows 11 with stand-ins for Happ and Claude; needs a volunteer with real Happ — [install guide](windows/README.md) |
 
+Starting with 1.1.0, the menu bar or tray checks GitHub daily and asks before installing. Upgrade older copies manually once. [Releases](https://github.com/vladblad1/vladblad-apps-public/releases)
+
 ## По-русски
+
+**Пользователям прежних версий нужно один раз повторить установку.** Начиная с 1.1.0, программа раз в сутки проверяет GitHub и предлагает обновиться. Установка начинается только по кнопке «Обновить». [Как обновить на Маке](mac/README.md#обновление) · [Как обновить на Windows](windows/README.md#как-обновить) · [Скачать выпуск](https://github.com/vladblad1/vladblad-apps-public/releases)
 
 Программа следит, чтобы нейросети — Claude, ChatGPT, Gemini, Perplexity, Grok, Copilot, ElevenLabs — выходили в интернет только через VPN Happ. Запросы к Claude и ElevenLabs мимо VPN не пропускает файрвол, остальные программы нейросетей закрываются, пока VPN не работает.
 

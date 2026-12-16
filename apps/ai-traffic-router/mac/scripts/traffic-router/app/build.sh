@@ -23,8 +23,15 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$work/AppIcon.iconset" -o "$work/AppIcon.icns"
 
-pkill -x TrafficRouter 2>/dev/null || true
-rm -rf "$app"
+if [ "${1:-}" = --stage ]; then
+  app="${2:?Не задана папка для пробной сборки}"
+  mkdir "$app"
+elif [ "$#" -eq 0 ]; then
+  pkill -x TrafficRouter 2>/dev/null || true
+  rm -rf "$app"
+else
+  exit 2
+fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$work/TrafficRouter" "$app/Contents/MacOS/TrafficRouter"
 cp "$here/state.py" "$app/Contents/Resources/state.py"
@@ -39,7 +46,7 @@ plistlib.dump({
     "CFBundleExecutable": "TrafficRouter",
     "CFBundleIconFile": "AppIcon",
     "CFBundlePackageType": "APPL",
-    "CFBundleShortVersionString": "1.0",
+    "CFBundleShortVersionString": "1.1.0",
     "CFBundleVersion": time.strftime("%Y%m%d%H%M"),
     "LSMinimumSystemVersion": "15.0",
     "LSUIElement": True,
@@ -49,6 +56,7 @@ plistlib.dump({
 PY
 
 /usr/bin/codesign --force --deep -s - "$app"
+if [ "${1:-}" = --stage ]; then exit 0; fi
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
 
 # Щит в строке меню при входе в систему: служба пользователя, пароль не нужен.
